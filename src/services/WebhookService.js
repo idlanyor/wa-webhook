@@ -2,8 +2,9 @@ import { createHmac } from 'crypto';
 import { error as logError } from '../utils/logger.js';
 
 class WebhookService {
-    constructor(getSettings) {
+    constructor(getSettings, { timeoutMs = 10000 } = {}) {
         this.getSettings = getSettings; // async () => ({ url, secret })
+        this.timeoutMs = timeoutMs;
         this._queue = [];
         this._processing = false;
     }
@@ -55,7 +56,10 @@ class WebhookService {
                         'Content-Type': 'application/json',
                         ...(signature ? { 'X-Signature': signature } : {})
                     },
-                    body
+                    body,
+                    // Without a timeout, an endpoint that accepts the connection but never
+                    // answers blocks this sequential queue forever.
+                    signal: AbortSignal.timeout(this.timeoutMs)
                 });
             } catch (e) {
                 if (n > 0) {
